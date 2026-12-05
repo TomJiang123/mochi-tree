@@ -1475,6 +1475,14 @@
       </svg>
     </button>
 
+    <button id="syncAllCardsBtn" class="glass-glyph-btn" type="button" aria-label="Carry All Notes">
+      <svg viewBox="0 0 24 24">
+        <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+        <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
+        <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+      </svg>
+    </button>
+
     <button id="atelierToggle" class="glass-glyph-btn" type="button" aria-label="Rheology & Atmosphere">
       <svg viewBox="0 0 24 24">
         <line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/>
@@ -4535,12 +4543,56 @@
         pulseAura();
       });
 
+      // 带走全部卡片：把「我自己写的」卡片编码进一条链接，换设备打开即自动导入
+      document.getElementById('syncAllCardsBtn').addEventListener('click', async (e) => {
+        e.stopPropagation();
+        SoundEngine.playFoley('click');
+        const mine = greetingCards3D.map((g) => g.data).filter((d) => d.userCreated);
+        if (!mine.length) { pulseAura(); return; }
+        const encoded = encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(mine)))));
+        const url = window.location.href.split('#')[0] + '#cards=' + encoded;
+        let copied = false;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(url);
+            copied = true;
+          }
+        } catch (_) {}
+        if (!copied) {
+          const ta = document.createElement('textarea');
+          ta.value = url;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand('copy'); } catch (_) {}
+          document.body.removeChild(ta);
+        }
+        pulseAura();
+      });
+
       try {
-        if (window.location.hash.startsWith('#card=')) {
-          const parsed = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(window.location.hash.slice(6))))));
-          if (parsed && parsed.body) {
-            const added = create3DHangingGreetingCard(parsed);
-            setTimeout(() => openCardViewer(added.index), 500);
+        const readCardPayload = (raw) => JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(raw)))));
+        const cardKeyOf = (d) => [d.to || '', d.body || '', d.from || '', d.paper || ''].join('|');
+        const userCardCount = () => greetingCards3D.filter((g) => g.data.userCreated).length;
+
+        const importCard = (data) => {
+          if (!data || !data.body) return null;
+          if (userCardCount() >= 10) return null;                       // 上限 10 张
+          if (greetingCards3D.some((g) => cardKeyOf(g.data) === cardKeyOf(data))) return null;  // 去重
+          return create3DHangingGreetingCard({ ...data, userCreated: true });
+        };
+
+        if (window.location.hash.startsWith('#cards=')) {
+          const list = readCardPayload(window.location.hash.slice(7));
+          const added = [];
+          if (Array.isArray(list)) list.forEach((d) => { const a = importCard(d); if (a) added.push(a); });
+          if (added.length) { saveUserCards(); setTimeout(() => openCardViewer(added[0].index), 500); }
+        } else if (window.location.hash.startsWith('#card=')) {
+          const one = importCard(readCardPayload(window.location.hash.slice(6)));
+          if (one) {
+            saveUserCards();                                          // 原来漏了这步，刷新就丢
+            setTimeout(() => openCardViewer(one.index), 500);
           }
         }
       } catch (_) {}
