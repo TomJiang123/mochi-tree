@@ -2263,16 +2263,21 @@
       const overlayCanvas = document.getElementById('overlayFxCanvas');
       const overlayCtx = overlayCanvas.getContext('2d');
 
+      // 移动端降级：触摸设备或窄屏时降低渲染负担（像素比 2→1.5、关掉 MSAA）
+      const IS_MOBILE = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+        || window.innerWidth <= 680;
+      const MAX_DPR = IS_MOBILE ? 1.5 : 2;
+
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 140);
       camera.position.set(0, 3.65, 11.0);
 
       const renderer = new THREE.WebGLRenderer({
-        antialias: true,
+        antialias: !IS_MOBILE,
         powerPreference: 'high-performance',
         preserveDrawingBuffer: true
       });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_DPR));
       renderer.setSize(window.innerWidth, window.innerHeight);
       renderer.outputEncoding = THREE.sRGBEncoding;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -2545,7 +2550,7 @@
       const FOLIAGE_COUNT = 26500;
       const foliageUniforms = {
         uTime: { value: 0 },
-        uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+        uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, MAX_DPR) },
         uHeart: { value: 0 },
         uScatter: { value: 0 },
         uNebula: { value: 0 },
@@ -4938,7 +4943,7 @@
         camera.aspect = w / Math.max(1, h);
         camera.updateProjectionMatrix();
         renderer.setSize(w, h);
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
         renderer.setPixelRatio(dpr);
         foliageUniforms.uPixelRatio.value = dpr;
         overlayCanvas.width = Math.round(w * dpr);
@@ -5293,7 +5298,7 @@
           b.sprite.material.opacity = 1 - b.age / b.life;
         }
 
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
         overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
         for (let i = cursorTrail.length - 1; i >= 0; i--) {
           cursorTrail[i].age += dt;
